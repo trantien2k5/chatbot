@@ -1,9 +1,49 @@
 {
+  "id": "./",
   "name": "Grok Chat — Cá nhân hóa & Tiết kiệm Token",
   "short_name": "Grok Chat",
-  "start_url": ".",
+  "description": "Web chat AI thuần với xAI Grok API, giao diện app Android/iOS, cài offline PWA, tự động cập nhật và tối ưu token thông minh.",
+  "lang": "vi",
+  "start_url": "./index.html",
+  "scope": "./",
   "display": "standalone",
-  "background_color": "#0d1117",
+  "orientation": "portrait-primary",
+  "background_color": "#0b0f14",
   "theme_color": "#0ea5a0",
-  "description": "Ứng dụng web chat Grok giao diện di động Android/iOS, thống kê tiếng Việt và cá nhân hóa tiết kiệm token."
+  "categories": ["productivity", "utilities"],
+  "icons": [
+    {
+      "src": "assets/icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "assets/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "assets/icons/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "assets/icons/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Cuộc trò chuyện mới",
+      "short_name": "Chat mới",
+      "description": "Bắt đầu đoạn chat mới với Grok",
+      "url": "./index.html?new=1",
+      "icons": [{ "src": "assets/icons/icon-192.png", "sizes": "192x192" }]
+    }
+  ]
 }

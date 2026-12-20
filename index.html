@@ -7,8 +7,19 @@
   <meta name="theme-color" content="#f5f6f8" media="(prefers-color-scheme: light)" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-title" content="Grok Chat" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="description" content="Web chat AI thuần với xAI Grok API, giao diện app Android/iOS, cài offline PWA, tự động cập nhật và tối ưu token thông minh." />
+  <meta property="og:type" content="website" />
+  <meta property="og:title" content="Grok Chat — Cá nhân hóa & Tiết kiệm Token" />
+  <meta property="og:description" content="Giao diện app Android/iOS, cài offline PWA, tự động cập nhật, tải model thật từ xAI và tối ưu từng token." />
+  <meta property="og:image" content="https://trantien2k5.github.io/chatbot/assets/icons/og-cover.png" />
+  <meta property="og:url" content="https://trantien2k5.github.io/chatbot/" />
+  <meta name="twitter:card" content="summary_large_image" />
   <title>Grok Chat — Cá nhân hóa & Tiết kiệm Token</title>
+  <link rel="icon" type="image/svg+xml" href="assets/icons/icon.svg" />
+  <link rel="icon" type="image/png" sizes="32x32" href="assets/icons/favicon-32.png" />
+  <link rel="apple-touch-icon" sizes="180x180" href="assets/icons/apple-touch-icon.png" />
   <link rel="manifest" href="manifest.json" />
   <!-- Single-source cache busting: chỉ cần sửa APP_VERSION trong version.js -->
   <script src="version.js"></script>
@@ -279,8 +290,24 @@
                 </span>
                 <span class="nav-chevron">›</span>
               </button>
+              <button class="nav-row" id="installAppBtn">
+                <span class="nav-icon bg-teal">📲</span>
+                <span class="nav-row-body">
+                  <strong>Cài app về máy (Offline)</strong>
+                  <small id="installAppSummary">Thêm ra màn hình chính Android / iOS</small>
+                </span>
+                <span class="nav-chevron">›</span>
+              </button>
+              <button class="nav-row" id="checkUpdateBtn">
+                <span class="nav-icon bg-blue">🔄</span>
+                <span class="nav-row-body">
+                  <strong>Kiểm tra cập nhật</strong>
+                  <small id="updateStatusSummary">Tự động cập nhật khi có bản mới</small>
+                </span>
+                <span class="nav-chevron">›</span>
+              </button>
             </div>
-            <div class="muted-desc" id="appVersionBadge" style="text-align:center;margin-top:16px;opacity:0.7;">Grok Chat</div>
+            <div class="muted-desc" id="appVersionBadge" style="text-align:center;margin-top:16px;opacity:0.75;">Grok Chat</div>
           </div>
         </div>
 

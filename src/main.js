@@ -494,16 +494,165 @@
     });
   }
 
-  function registerServiceWorker() {
-    if ("serviceWorker" in navigator && location.protocol.startsWith("http")) {
-      navigator.serviceWorker.register(`./sw.js?v=${encodeURIComponent(window.APP_VERSION || "1.0.0")}`).catch(() => {});
+  let deferredInstallPrompt = null;
+  let swRegistration = null;
+  let isRefreshingForUpdate = false;
+
+  function isStandalonePwa() {
+    return (
+      window.matchMedia?.("(display-mode: standalone)").matches ||
+      window.navigator.standalone === true
+    );
+  }
+
+  function updateInstallUI() {
+    const row = $("installAppBtn");
+    const sub = $("installAppSummary");
+    if (!row || !sub) return;
+    if (isStandalonePwa()) {
+      sub.textContent = "Đã cài đặt trên máy (sẵn sàng offline)";
+      row.disabled = true;
+      row.style.opacity = "0.7";
+      return;
+    }
+    const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) && !window.MSStream;
+    if (deferredInstallPrompt) {
+      sub.textContent = "Sẵn sàng cài đặt — bấm để cài ngay";
+    } else if (isIOS) {
+      sub.textContent = "Safari: Chia sẻ → Thêm vào MH chính";
+    } else {
+      sub.textContent = "Thêm ra màn hình chính Android / iOS";
     }
   }
 
+  async function handleInstallClick() {
+    if (isStandalonePwa()) return;
+    if (deferredInstallPrompt) {
+      deferredInstallPrompt.prompt();
+      const { outcome } = await deferredInstallPrompt.userChoice.catch(() => ({ outcome: "dismissed" }));
+      if (outcome === "accepted") {
+        UI.showToast("Đang cài Grok Chat về máy...");
+      }
+      deferredInstallPrompt = null;
+      updateInstallUI();
+      return;
+    }
+    const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) && !window.MSStream;
+    if (isIOS) {
+      UI.showToast("Mở bằng Safari → Chia sẻ (□↑) → Thêm vào MH chính", 4000);
+    } else {
+      UI.showToast("Mở menu trình duyệt (⋮) → Cài đặt ứng dụng / Thêm vào MH chính", 3800);
+    }
+  }
+
+  async function checkForAppUpdate(manual = false) {
+    const sub = $("updateStatusSummary");
+    if (!("serviceWorker" in navigator) || !location.protocol.startsWith("http")) {
+      if (manual) UI.showToast("Cần mở qua HTTPS/localhost để tự cập nhật");
+      return;
+    }
+    if (manual && sub) sub.textContent = "Đang kiểm tra bản mới...";
+    try {
+      const reg = swRegistration || (await navigator.serviceWorker.getRegistration());
+      if (reg) {
+        await reg.update();
+        if (reg.waiting) {
+          reg.waiting.postMessage({ type: "SKIP_WAITING" });
+          return;
+        }
+      }
+      // Also compare remote version.js directly (no-store)
+      const res = await fetch(`./version.js?t=${Date.now()}`, { cache: "no-store" });
+      if (res.ok) {
+        const text = await res.text();
+        const m = text.match(/APP_VERSION\s*=\s*["']([^"']+)["']/);
+        const remoteVer = m?.[1];
+        if (remoteVer && remoteVer !== window.APP_VERSION) {
+          if (sub) sub.textContent = `Có bản mới v${remoteVer} — đang cập nhật...`;
+          UI.showToast(`Đang cập nhật lên v${remoteVer}...`, 2200);
+          setTimeout(() => location.reload(), 900);
+          return;
+        }
+      }
+      if (sub) sub.textContent = `Đã là bản mới nhất (v${window.APP_VERSION})`;
+      if (manual) UI.showToast(`Đang dùng bản mới nhất v${window.APP_VERSION}`);
+    } catch {
+      if (sub) sub.textContent = "Không kiểm tra được (đang offline)";
+      if (manual) UI.showToast("Không kiểm tra được lúc này (offline)");
+    }
+  }
+
+  function registerServiceWorker() {
+    if (!("serviceWorker" in navigator) || !location.protocol.startsWith("http")) return;
+    const hadController = Boolean(navigator.serviceWorker.controller);
+
+    navigator.serviceWorker.addEventListener("message", (event) => {
+      if (event.data?.type === "APP_UPDATED" && event.data.version && event.data.version !== window.APP_VERSION) {
+        UI.showToast(`Đã có bản mới v${event.data.version} — đang tải lại...`, 2000);
+        if (!isRefreshingForUpdate) {
+          isRefreshingForUpdate = true;
+          setTimeout(() => location.reload(), 800);
+        }
+      }
+    });
+
+    navigator.serviceWorker.addEventListener("controllerchange", () => {
+      if (isRefreshingForUpdate || !hadController) return;
+      isRefreshingForUpdate = true;
+      UI.showToast("Đã cập nhật bản mới nhất!");
+      setTimeout(() => location.reload(), 500);
+    });
+
+    navigator.serviceWorker
+      .register(`./sw.js?v=${encodeURIComponent(window.APP_VERSION || "1.0.0")}`, {
+        updateViaCache: "none",
+      })
+      .then((reg) => {
+        swRegistration = reg;
+        if (reg.waiting) reg.waiting.postMessage({ type: "SKIP_WAITING" });
+        reg.addEventListener("updatefound", () => {
+          const nw = reg.installing;
+          if (!nw) return;
+          nw.addEventListener("statechange", () => {
+            if (nw.state === "installed" && navigator.serviceWorker.controller) {
+              nw.postMessage({ type: "SKIP_WAITING" });
+            }
+          });
+        });
+        // Check silently shortly after load, on tab return, and every 30 min
+        setTimeout(() => checkForAppUpdate(false), 4500);
+        setInterval(() => checkForAppUpdate(false), 30 * 60 * 1000);
+      })
+      .catch(() => {});
+
+    document.addEventListener("visibilitychange", () => {
+      if (document.visibilityState === "visible") checkForAppUpdate(false);
+    });
+  }
+
   function init() {
+    // Support PWA shortcut ?new=1
+    if (new URLSearchParams(location.search).get("new") === "1") {
+      state.activeChatId = "";
+      Store.saveActiveChatId("");
+    }
+    window.addEventListener("beforeinstallprompt", (e) => {
+      e.preventDefault();
+      deferredInstallPrompt = e;
+      updateInstallUI();
+    });
+    window.addEventListener("appinstalled", () => {
+      deferredInstallPrompt = null;
+      updateInstallUI();
+      UI.showToast("Đã cài Grok Chat thành công!");
+    });
+    $("installAppBtn")?.addEventListener("click", handleInstallClick);
+    $("checkUpdateBtn")?.addEventListener("click", () => checkForAppUpdate(true));
+
     HubView.applyThemeAndAccent(state.settings);
     updateHeader();
     HubView.updateSummaries(ctx);
+    updateInstallUI();
     Chat.renderChatList(ctx);
     Chat.renderMessages(ctx);
     Chat.updateTokenEstimate(ctx);
