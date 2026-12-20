@@ -1,0 +1,9 @@
+{
+  "name": "Grok Chat — Cá nhân hóa & Tiết kiệm Token",
+  "short_name": "Grok Chat",
+  "start_url": ".",
+  "display": "standalone",
+  "background_color": "#0d1117",
+  "theme_color": "#0ea5a0",
+  "description": "Ứng dụng web chat Grok giao diện di động Android/iOS, thống kê tiếng Việt và cá nhân hóa tiết kiệm token."
+}

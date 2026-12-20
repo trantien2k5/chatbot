@@ -1,0 +1,907 @@
+<!DOCTYPE html>
+<html lang="vi" data-theme="auto" data-accent="teal">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#0d1117" media="(prefers-color-scheme: dark)" />
+  <meta name="theme-color" content="#f5f6f8" media="(prefers-color-scheme: light)" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <title>Grok Chat — Cá nhân hóa & Tiết kiệm Token</title>
+  <link rel="manifest" href="manifest.json" />
+  <!-- Single-source cache busting: chỉ cần sửa APP_VERSION trong version.js -->
+  <script src="version.js"></script>
+  <script>
+    (function () {
+      var v = encodeURIComponent(window.APP_VERSION || "1.0.0");
+      [
+        "assets/css/base.css",
+        "assets/css/layout.css",
+        "assets/css/navigation.css",
+        "assets/css/stats.css",
+      ].forEach(function (href) {
+        var link = document.createElement("link");
+        link.rel = "stylesheet";
+        link.href = href + "?v=" + v;
+        document.head.appendChild(link);
+      });
+    })();
+  </script>
+</head>
+<body>
+  <div class="app-shell" id="appShell">
+    <div class="scrim" id="drawerScrim" aria-hidden="true"></div>
+
+    <!-- Side Drawer: Chat History -->
+    <aside class="sidebar" id="sidebar" aria-label="Lịch sử trò chuyện">
+      <div class="sidebar-header">
+        <div class="brand">
+          <div class="brand-logo" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M12 3l1.9 5.8L20 11l-6.1 2.2L12 19l-1.9-5.8L4 11l6.1-2.2L12 3z"/>
+            </svg>
+          </div>
+          <div class="brand-text">
+            <strong>Grok Chat</strong>
+            <span id="sidebarModeLabel">Chế độ dùng thử</span>
+          </div>
+        </div>
+        <button class="icon-btn mobile-only" id="closeDrawerBtn" aria-label="Đóng menu">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6L6 18M6 6l12 12"/></svg>
+        </button>
+      </div>
+
+      <div class="sidebar-actions">
+        <button class="primary-pill-btn full-width" id="newChatBtn">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 5v14M5 12h14"/></svg>
+          Cuộc trò chuyện mới
+        </button>
+      </div>
+
+      <div class="sidebar-search">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="M21 21l-4.3-4.3"/></svg>
+        <input type="search" id="chatSearchInput" placeholder="Tìm đoạn chat..." autocomplete="off" />
+      </div>
+
+      <nav class="chat-list" id="chatList" aria-label="Danh sách đoạn chat"></nav>
+
+      <div class="sidebar-footer">
+        <div class="mini-stat-card" id="sidebarStatsCard" role="button" tabindex="0">
+          <div class="mini-stat-row">
+            <span class="mini-stat-label">Chi phí tháng</span>
+            <strong id="sidebarMonthCost">0 ₫</strong>
+          </div>
+          <div class="mini-stat-row sub">
+            <span id="sidebarSavedLabel">Tiết kiệm: 0 tok</span>
+            <span class="link-hint">Chi tiết ›</span>
+          </div>
+        </div>
+
+        <button class="secondary-pill-btn full-width" id="openHubFromDrawer">
+          Trung tâm cài đặt & tối ưu
+        </button>
+      </div>
+    </aside>
+
+    <!-- Main Chat Area (Minimal & Airy) -->
+    <main class="chat-main">
+      <header class="app-header">
+        <div class="header-left">
+          <button class="icon-btn" id="openDrawerBtn" aria-label="Mở lịch sử trò chuyện">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h10"/></svg>
+          </button>
+        </div>
+
+        <button class="model-pill" id="modelPickerBtn" aria-label="Chọn model và xem giá">
+          <span class="tier-dot" id="headerTierDot"></span>
+          <span class="model-pill-name" id="headerModelName">Chưa tải model</span>
+          <svg class="chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M6 9l6 6 6-6"/></svg>
+        </button>
+
+        <div class="header-right">
+          <button class="icon-btn has-badge" id="hubBtn" aria-label="Trung tâm cá nhân hóa, thống kê và cài đặt" title="Cá nhân hóa · Thống kê · Cài đặt">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><line x1="4" y1="6" x2="20" y2="6"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="18" x2="20" y2="18"/><circle cx="9" cy="6" r="2" fill="var(--bg)"/><circle cx="15" cy="12" r="2" fill="var(--bg)"/><circle cx="10" cy="18" r="2" fill="var(--bg)"/></svg>
+            <span class="status-dot" id="hubStatusDot"></span>
+          </button>
+        </div>
+      </header>
+
+      <!-- Scrollable Messages -->
+      <section class="messages-viewport" id="messagesViewport" aria-live="polite">
+        <div class="messages-inner" id="messagesInner">
+          <!-- Compact, Airy Welcome Screen (Fits cleanly on small phones!) -->
+          <div class="welcome-state" id="welcomeState">
+            <div class="welcome-orb" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M12 3l1.9 5.8L20 11l-6.1 2.2L12 19l-1.9-5.8L4 11l6.1-2.2L12 3z"/>
+              </svg>
+            </div>
+            <h1 id="welcomeTitle">Xin chào!</h1>
+            <p class="welcome-sub">Hỏi bất cứ điều gì — tối ưu token thông minh.</p>
+
+            <!-- Compact 1-line API Pill (replaces bulky card) -->
+            <button class="api-status-pill" id="apiBanner">
+              <span class="pill-dot"></span>
+              <span>Đang dùng thử · <strong>Nhập API key</strong></span>
+              <span class="pill-chevron">›</span>
+            </button>
+
+            <!-- Compact 2x2 Suggestion Grid (always fits above composer!) -->
+            <div class="suggestion-grid" id="suggestionGrid">
+              <button class="suggestion-card" data-prompt="Gợi ý cho tôi 3 cách tiết kiệm token khi chat với AI mỗi ngày, trả lời ngắn gọn dễ nhớ.">
+                <span class="sug-icon">⚡</span>
+                <span class="sug-title">Mẹo tiết kiệm token</span>
+              </button>
+              <button class="suggestion-card" data-prompt="So sánh nhanh khi nào nên dùng model Grok giá rẻ và khi nào nên dùng model cao cấp?">
+                <span class="sug-icon">💎</span>
+                <span class="sug-title">Chọn model rẻ/mắc</span>
+              </button>
+              <button class="suggestion-card" data-prompt="Viết giúp tôi một tin nhắn xin nghỉ phép lịch sự, chuyên nghiệp gửi sếp trong 4 câu.">
+                <span class="sug-icon">✍️</span>
+                <span class="sug-title">Viết tin nhắn nhanh</span>
+              </button>
+              <button class="suggestion-card" data-prompt="Tạo giúp tôi kế hoạch học 1 kỹ năng mới trong 7 ngày, mỗi ngày chỉ cần 20 phút.">
+                <span class="sug-icon">🎯</span>
+                <span class="sug-title">Kế hoạch 7 ngày</span>
+              </button>
+            </div>
+          </div>
+
+          <div class="messages-list" id="messagesList"></div>
+        </div>
+      </section>
+
+      <button class="scroll-bottom-btn" id="scrollBottomBtn" aria-label="Cuộn xuống dưới" hidden>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M6 9l6 6 6-6"/></svg>
+      </button>
+
+      <!-- Minimal Bottom Composer -->
+      <footer class="composer-area">
+        <div class="composer-inner">
+          <div class="word-picker-popover" id="wordPickerPopover" hidden>
+            <button type="button" class="word-opt-pill" data-words="300">300 từ</button>
+            <button type="button" class="word-opt-pill" data-words="500">500 từ</button>
+            <button type="button" class="word-opt-pill" data-words="700">700 từ</button>
+            <button type="button" class="word-opt-pill" data-words="1000">1000 từ</button>
+          </div>
+          <div class="token-strip" id="tokenStrip">
+            <button class="token-strip-pill" id="inspectPromptBtn" title="Xem chi tiết tối ưu Token">
+              <span id="liveTokenEstimate">~0 tok</span>
+              <span class="sep">·</span>
+              <span id="liveCostEstimate">0 ₫</span>
+              <span class="saving-chip" id="liveSavingChip" hidden>-0%</span>
+              <span class="topic-chip" id="topicShiftChip" hidden>Chủ đề mới</span>
+            </button>
+            <button class="quick-mode-chip" id="quickWordBtn" title="Chỉnh nhanh số từ AI trả về">
+              <span id="quickWordLabel">500 từ</span> ▾
+            </button>
+          </div>
+
+          <div class="composer-box">
+            <textarea
+              id="messageInput"
+              rows="1"
+              placeholder="Nhắn tin cho Grok..."
+              enterkeyhint="send"
+              autocomplete="off"
+            ></textarea>
+            <button class="send-btn" id="sendBtn" aria-label="Gửi tin nhắn" disabled>
+              <svg class="icon-send" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M12 19V5M5 12l7-7 7 7"/>
+              </svg>
+              <svg class="icon-stop" viewBox="0 0 24 24" fill="currentColor" hidden>
+                <rect x="6" y="6" width="12" height="12" rx="3"/>
+              </svg>
+            </button>
+          </div>
+        </div>
+      </footer>
+    </main>
+  </div>
+
+  <!-- ================================================================== -->
+  <!-- STACK SHEET 1: UNIFIED HUB (Overview -> Detail -> Sub-detail)       -->
+  <!-- ================================================================== -->
+  <div class="sheet-overlay" id="hubSheet" role="dialog" aria-modal="true" aria-labelledby="hubNavTitle" hidden>
+    <div class="sheet-backdrop" data-close-sheet="hubSheet"></div>
+    <div class="sheet-panel sheet-tall stack-sheet">
+      <div class="sheet-handle" aria-hidden="true"></div>
+      <div class="stack-nav-bar">
+        <button class="stack-back-btn" id="hubBackBtn" aria-label="Quay lại">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>
+          <span id="hubBackLabel">Chat</span>
+        </button>
+        <div class="stack-title-wrap">
+          <h2 id="hubNavTitle">Trung tâm</h2>
+        </div>
+        <div class="nav-bar-spacer" aria-hidden="true"></div>
+      </div>
+
+      <div class="stack-viewport" id="hubStackViewport">
+        <!-- LEVEL 1: ROOT OVERVIEW -->
+        <div class="stack-view active" data-view="hub-root" data-title="Trung tâm">
+          <div class="stack-scroll">
+            <div class="nav-group">
+              <button class="nav-row" data-push="hub-api">
+                <span class="nav-icon bg-teal">🔑</span>
+                <span class="nav-row-body">
+                  <strong>Kết nối Grok API</strong>
+                  <small id="hubApiSummary">Chưa nhập key · Dùng thử</small>
+                </span>
+                <span class="nav-chevron">›</span>
+              </button>
+              <button class="nav-row" data-push="hub-stats">
+                <span class="nav-icon bg-blue">📊</span>
+                <span class="nav-row-body">
+                  <strong>Thống kê sử dụng</strong>
+                  <small id="hubStatsSummary">0 ₫ · 0 lượt gọi</small>
+                </span>
+                <span class="nav-chevron">›</span>
+              </button>
+            </div>
+
+            <div class="nav-group-label">Thông minh & Tiết kiệm Token</div>
+            <div class="nav-group">
+              <button class="nav-row" data-push="hub-personalization">
+                <span class="nav-icon bg-purple">🧠</span>
+                <span class="nav-row-body">
+                  <strong>Cá nhân hóa thông minh</strong>
+                  <small id="hubPersSummary">Đang bật · Cân bằng</small>
+                </span>
+                <span class="nav-chevron">›</span>
+              </button>
+              <button class="nav-row" data-push="hub-context">
+                <span class="nav-icon bg-green">⚡</span>
+                <span class="nav-row-body">
+                  <strong>Bộ nhớ ngữ cảnh v2</strong>
+                  <small id="hubContextSummary">Bất đối xứng · RAG · Cache</small>
+                </span>
+                <span class="nav-chevron">›</span>
+              </button>
+            </div>
+
+            <div class="nav-group-label">Ứng dụng</div>
+            <div class="nav-group">
+              <button class="nav-row" data-push="hub-appearance">
+                <span class="nav-icon bg-orange">🎨</span>
+                <span class="nav-row-body">
+                  <strong>Giao diện & màu sắc</strong>
+                  <small id="hubThemeSummary">Tự động · Xanh ngọc</small>
+                </span>
+                <span class="nav-chevron">›</span>
+              </button>
+              <button class="nav-row" data-push="hub-advanced">
+                <span class="nav-icon bg-gray">⚙️</span>
+                <span class="nav-row-body">
+                  <strong>Tham số & dữ liệu</strong>
+                  <small id="hubAdvSummary">Streaming · Nhiệt độ 0.7</small>
+                </span>
+                <span class="nav-chevron">›</span>
+              </button>
+            </div>
+            <div class="muted-desc" id="appVersionBadge" style="text-align:center;margin-top:16px;opacity:0.7;">Grok Chat</div>
+          </div>
+        </div>
+
+        <!-- LEVEL 2: API CONNECTION -->
+        <div class="stack-view" data-view="hub-api" data-title="Kết nối Grok API">
+          <div class="stack-scroll">
+            <div class="setting-card">
+              <form id="apiKeyForm" class="form-field" autocomplete="off">
+                <label for="apiKeyInput">Grok API Key (<code>xai-...</code>)</label>
+                <div class="input-with-btn">
+                  <input type="password" id="apiKeyInput" placeholder="xai-xxxxxxxxxxxxxxxx" autocomplete="new-password" spellcheck="false" />
+                  <button class="icon-inline-btn" id="toggleKeyVisibilityBtn" type="button" aria-label="Hiện/ẩn key">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+                  </button>
+                </div>
+              </form>
+              <div class="api-status-box">
+                <span class="status-indicator" id="apiStatusDot"></span>
+                <span id="apiStatusText">Chưa kết nối — đang dùng chế độ dùng thử.</span>
+              </div>
+              <div class="summary-btn-row">
+                <button class="primary-pill-btn small" id="saveAndTestKeyBtn">Lưu & Tải model</button>
+                <button class="secondary-pill-btn" id="clearKeyBtn">Xóa key</button>
+              </div>
+            </div>
+
+            <div class="nav-group-label">Tùy chọn nâng cao</div>
+            <div class="setting-card">
+              <div class="form-field">
+                <label for="baseUrlInput">API Base URL (hoặc Proxy CORS)</label>
+                <input type="url" id="baseUrlInput" value="https://api.x.ai/v1" placeholder="https://api.x.ai/v1" />
+                <small class="field-hint">Key chỉ lưu trên trình duyệt này. Nếu gặp lỗi CORS khi gọi thẳng <code>api.x.ai</code>, nhập URL proxy của bạn.</small>
+              </div>
+              <div class="form-field">
+                <label for="exchangeRateInput">Tỉ giá quy đổi (1 USD = ? ₫)</label>
+                <input type="number" id="exchangeRateInput" min="1000" max="100000" step="100" value="25500" />
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- LEVEL 2: PERSONALIZATION OVERVIEW -->
+        <div class="stack-view" data-view="hub-personalization" data-title="Cá nhân hóa">
+          <div class="stack-scroll">
+            <div class="setting-card">
+              <div class="toggle-row">
+                <div>
+                  <strong>Bật cá nhân hóa thông minh</strong>
+                  <p>Biên dịch hồ sơ gọn & chỉ nạp ghi nhớ liên quan.</p>
+                </div>
+                <label class="ios-switch">
+                  <input type="checkbox" id="enablePersonalizationToggle" />
+                  <span class="slider"></span>
+                </label>
+              </div>
+            </div>
+
+            <div class="setting-card">
+              <div class="card-section-title">Số từ AI trả về (chuẩn, không lặp)</div>
+              <div class="word-preset-grid" id="wordPresetSelector">
+                <button type="button" class="mode-card" data-words="300"><strong>300 từ</strong><span>Gọn nhanh</span></button>
+                <button type="button" class="mode-card" data-words="500"><strong>500 từ</strong><span>Vừa vặn</span></button>
+                <button type="button" class="mode-card" data-words="700"><strong>700 từ</strong><span>Khá dài</span></button>
+                <button type="button" class="mode-card" data-words="1000"><strong>1000 từ</strong><span>Dài đầy đủ</span></button>
+              </div>
+              <div class="slider-group" style="margin-top:12px;">
+                <div class="slider-label-row">
+                  <label for="targetWordsSlider">Tùy chỉnh số từ chính xác</label>
+                  <strong id="targetWordsValue">500 từ</strong>
+                </div>
+                <input type="range" id="targetWordsSlider" min="100" max="2000" step="50" value="500" />
+              </div>
+              <p class="field-hint" id="autoMaxTokHint">Tự cấp dư token để câu kết thúc trọn vẹn, không bị cắt ngang.</p>
+            </div>
+
+            <div class="nav-group-label">Cấu hình chi tiết</div>
+            <div class="nav-group">
+              <button class="nav-row" data-push="hub-style">
+                <span class="nav-row-body">
+                  <strong>Văn phong & yếu tố bắt buộc</strong>
+                  <small id="subStyleSummary">Tắt · Bấm để chọn nhanh</small>
+                </span>
+                <span class="nav-value-badge" id="styleCountBadge">0</span>
+                <span class="nav-chevron">›</span>
+              </button>
+              <button class="nav-row" data-push="hub-profile">
+                <span class="nav-row-body">
+                  <strong>Hồ sơ lõi</strong>
+                  <small id="subProfileSummary">Chưa đặt tên · thân thiện</small>
+                </span>
+                <span class="nav-chevron">›</span>
+              </button>
+              <button class="nav-row" data-push="hub-facts">
+                <span class="nav-row-body">
+                  <strong>Bộ nhớ theo từ khóa</strong>
+                  <small id="subFactsSummary">2 ghi nhớ đã lưu</small>
+                </span>
+                <span class="nav-value-badge" id="memoryCountBadge">2</span>
+                <span class="nav-chevron">›</span>
+              </button>
+              <button class="nav-row" data-push="hub-prompt-preview">
+                <span class="nav-row-body">
+                  <strong>Xem trước System Prompt</strong>
+                  <small id="subPromptSummary">~0 tok cố định</small>
+                </span>
+                <span class="nav-chevron">›</span>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- LEVEL 3: STYLE & REQUIRED ELEMENTS CHECKLIST -->
+        <div class="stack-view" data-view="hub-style" data-title="Văn phong & yêu cầu">
+          <div class="stack-scroll">
+            <div class="setting-card">
+              <div class="card-section-title">Mẫu nhanh (1 chạm áp dụng)</div>
+              <div class="style-preset-row" id="stylePresetRow">
+                <button type="button" class="filter-pill" data-style-preset="story">📖 Kể chuyện</button>
+                <button type="button" class="filter-pill" data-style-preset="concise">⚡ Súc tích</button>
+                <button type="button" class="filter-pill" data-style-preset="pro">👔 Chuyên nghiệp</button>
+                <button type="button" class="filter-pill" data-style-preset="custom">🧹 Bỏ chọn hết</button>
+              </div>
+              <div class="form-field" style="margin-top:12px;">
+                <label for="styleNoteInput">Ghi chú văn phong riêng (ngắn gọn)</label>
+                <textarea id="styleNoteInput" rows="2" maxlength="200" placeholder="VD: Văn phong mượt, giàu nhịp điệu, câu văn không cụt lủn..."></textarea>
+              </div>
+            </div>
+
+            <div class="setting-card">
+              <div class="card-section-title">Thêm yếu tố bắt buộc mới</div>
+              <div class="input-with-btn">
+                <input type="text" id="newStyleRuleInput" placeholder="VD: Có góc nhìn ngôi thứ nhất, có cao trào..." maxlength="120" />
+                <button type="button" class="primary-pill-btn small" id="addStyleRuleBtn">Thêm</button>
+              </div>
+            </div>
+
+            <div class="memory-actions-bar">
+              <span class="muted-label">Checklist đang dùng (chỉ mục bật mới gửi AI)</span>
+              <span class="badge-green" id="styleRuleTokBadge">~0 tok</span>
+            </div>
+            <div id="styleRulesList" class="style-rules-list"></div>
+          </div>
+        </div>
+
+        <!-- LEVEL 3: PROFILE -->
+        <div class="stack-view" data-view="hub-profile" data-title="Hồ sơ lõi">
+          <div class="stack-scroll">
+            <div class="setting-card">
+              <div class="form-field">
+                <label for="profileName">Tên / Cách xưng hô</label>
+                <input type="text" id="profileName" placeholder="VD: Minh (gọi bạn)" maxlength="40" />
+              </div>
+              <div class="form-field">
+                <label for="profileRole">Công việc / Lĩnh vực</label>
+                <input type="text" id="profileRole" placeholder="VD: Lập trình web, Marketing..." maxlength="60" />
+              </div>
+              <div class="form-grid-2">
+                <div class="form-field">
+                  <label for="profileLevel">Trình độ</label>
+                  <select id="profileLevel">
+                    <option value="">Tự nhiên</option>
+                    <option value="mới bắt đầu">Mới bắt đầu</option>
+                    <option value="cơ bản-trung cấp">Trung cấp</option>
+                    <option value="chuyên gia">Chuyên gia</option>
+                  </select>
+                </div>
+                <div class="form-field">
+                  <label for="profileTone">Giọng điệu</label>
+                  <select id="profileTone">
+                    <option value="thân thiện, rõ ràng">Thân thiện</option>
+                    <option value="ngắn gọn, trực diện">Trực diện</option>
+                    <option value="chuyên nghiệp">Chuyên nghiệp</option>
+                    <option value="hài hước nhẹ">Hài hước nhẹ</option>
+                  </select>
+                </div>
+              </div>
+              <div class="form-field">
+                <label for="profileExtra">Quy tắc cố định ngắn gọn</label>
+                <textarea id="profileExtra" rows="3" maxlength="220" placeholder="VD: Luôn dùng tiếng Việt, ưu tiên ví dụ thực tế."></textarea>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- LEVEL 3: SMART MEMORY FACTS -->
+        <div class="stack-view" data-view="hub-facts" data-title="Bộ nhớ từ khóa">
+          <div class="stack-scroll">
+            <div class="info-callout">
+              <span>💡</span>
+              <p>Chỉ nạp ghi nhớ <strong>đã ghim</strong> hoặc <strong>khớp từ khóa</strong> (trong trần ngân sách token). Tránh phình prompt khi có nhiều ghi nhớ.</p>
+            </div>
+
+            <div class="setting-card">
+              <div class="form-field">
+                <label for="factTextInput">Nội dung ngắn gọn</label>
+                <input type="text" id="factTextInput" placeholder="VD: Dùng Windows, code JS thuần" maxlength="160" />
+              </div>
+              <div class="form-field">
+                <label for="factKeywordsInput">Từ khóa kích hoạt (dấu phẩy)</label>
+                <input type="text" id="factKeywordsInput" placeholder="VD: code, js, windows, web" maxlength="140" />
+              </div>
+              <div class="fact-add-row">
+                <label class="checkbox-label">
+                  <input type="checkbox" id="factPinnedInput" />
+                  <span>Ghim luôn nạp</span>
+                </label>
+                <button class="primary-pill-btn small" id="addFactBtn">Thêm</button>
+              </div>
+            </div>
+
+            <div class="memory-actions-bar">
+              <span class="muted-label">Đã lưu</span>
+              <button class="chip-action-btn" id="autoExtractFactBtn">✨ Rút trích từ chat</button>
+            </div>
+            <div id="factsListContainer" class="facts-list"></div>
+          </div>
+        </div>
+
+        <!-- LEVEL 3: PROMPT PREVIEW -->
+        <div class="stack-view" data-view="hub-prompt-preview" data-title="System Prompt">
+          <div class="stack-scroll">
+            <div class="setting-card">
+              <div class="preview-header">
+                <strong>Static Prefix (Tối ưu Cache)</strong>
+                <span class="badge-green" id="systemPromptTokBadge">~0 tok</span>
+              </div>
+              <pre id="systemPromptPreview" class="prompt-preview-text"></pre>
+              <div class="preview-compare" id="systemPromptCompare"></div>
+            </div>
+            <div class="setting-card">
+              <div class="preview-header">
+                <strong>Prefix Hash</strong>
+                <code id="prefixHashDisplay">—</code>
+              </div>
+              <p class="muted-desc" style="margin:0;">Miễn mã này không đổi, xAI có thể tái sử dụng cache đầu vào với giá rẻ hơn 75–90%.</p>
+            </div>
+          </div>
+        </div>
+
+        <!-- LEVEL 2: CONTEXT MEMORY v2 (THE 4+ TECHNIQUES) -->
+        <div class="stack-view" data-view="hub-context" data-title="Bộ nhớ ngữ cảnh v2">
+          <div class="stack-scroll">
+            <div class="setting-card">
+              <div class="toggle-row">
+                <div>
+                  <strong>Nén bất đối xứng (User giữ, AI gọn)</strong>
+                  <p>Giữ ý user ở lượt cũ, thu gọn câu trả lời dài của AI (giảm 60–80%).</p>
+                </div>
+                <label class="ios-switch">
+                  <input type="checkbox" id="asymmetricCompressToggle" />
+                  <span class="slider"></span>
+                </label>
+              </div>
+              <hr class="row-divider" />
+              <div class="toggle-row">
+                <div>
+                  <strong>RAG cục bộ trên lịch sử cũ (0 ₫)</strong>
+                  <p>Tự bốc đúng 1–2 lượt cũ khớp từ khóa thay vì gửi toàn bộ.</p>
+                </div>
+                <label class="ios-switch">
+                  <input type="checkbox" id="ragRecallToggle" />
+                  <span class="slider"></span>
+                </label>
+              </div>
+              <hr class="row-divider" />
+              <div class="toggle-row">
+                <div>
+                  <strong>Phát hiện đổi chủ đề</strong>
+                  <p>Tự bỏ qua ngữ cảnh cũ khi bạn hỏi sang chuyện hoàn toàn mới.</p>
+                </div>
+                <label class="ios-switch">
+                  <input type="checkbox" id="topicShiftToggle" />
+                  <span class="slider"></span>
+                </label>
+              </div>
+              <hr class="row-divider" />
+              <div class="toggle-row">
+                <div>
+                  <strong>Khử trùng code lặp</strong>
+                  <p>Chỉ giữ bản code mới nhất, lược bỏ code cũ đã bị thay thế.</p>
+                </div>
+                <label class="ios-switch">
+                  <input type="checkbox" id="codeDedupToggle" />
+                  <span class="slider"></span>
+                </label>
+              </div>
+              <hr class="row-divider" />
+              <div class="toggle-row">
+                <div>
+                  <strong>Nén theo đợt (Prompt Caching)</strong>
+                  <p>Giữ prefix ổn định theo block để tận dụng giá cached input.</p>
+                </div>
+                <label class="ios-switch">
+                  <input type="checkbox" id="cacheOptimizeToggle" />
+                  <span class="slider"></span>
+                </label>
+              </div>
+              <hr class="row-divider" />
+              <div class="toggle-row">
+                <div>
+                  <strong>Tự nén trạng thái cũ</strong>
+                  <p>Tóm tắt tự động các tin vượt quá cửa sổ block.</p>
+                </div>
+                <label class="ios-switch">
+                  <input type="checkbox" id="autoCompressToggle" />
+                  <span class="slider"></span>
+                </label>
+              </div>
+            </div>
+
+            <div class="setting-card">
+              <div class="card-section-title">Cân chỉnh ngân sách</div>
+              <div class="slider-group">
+                <div class="slider-label-row">
+                  <label for="recentTurnsSlider">Số tin tối thiểu giữ gần nhất</label>
+                  <strong id="recentTurnsValue">8 tin</strong>
+                </div>
+                <input type="range" id="recentTurnsSlider" min="2" max="20" step="2" value="8" />
+              </div>
+              <div class="slider-group">
+                <div class="slider-label-row">
+                  <label for="blockCacheSlider">Kích thước đợt Cache (Block)</label>
+                  <strong id="blockCacheValue">6 tin</strong>
+                </div>
+                <input type="range" id="blockCacheSlider" min="2" max="12" step="2" value="6" />
+              </div>
+              <div class="slider-group">
+                <div class="slider-label-row">
+                  <label for="memoryBudgetSlider">Trần token bộ nhớ động</label>
+                  <strong id="memoryBudgetValue">90 tok</strong>
+                </div>
+                <input type="range" id="memoryBudgetSlider" min="40" max="200" step="10" value="90" />
+              </div>
+            </div>
+
+            <div class="setting-card">
+              <div class="card-section-title">Tóm tắt trạng thái cuộc chat này</div>
+              <p class="muted-desc" id="summaryStatusText">Chưa có tin cũ cần nén.</p>
+              <textarea id="chatSummaryTextarea" rows="3" placeholder="Trạng thái gọn của cuộc trò chuyện..."></textarea>
+              <div class="summary-btn-row">
+                <button class="secondary-pill-btn" id="localCompressNowBtn">Nén nhanh (0 ₫)</button>
+                <button class="primary-pill-btn small" id="aiCompressNowBtn">Nén bằng AI rẻ nhất</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- LEVEL 2: STATS OVERVIEW -->
+        <div class="stack-view" data-view="hub-stats" data-title="Thống kê sử dụng">
+          <div class="stack-scroll">
+            <div class="filter-pills" id="statsPeriodPills" style="margin-bottom:12px;">
+              <button class="filter-pill" data-period="today">Hôm nay</button>
+              <button class="filter-pill active" data-period="7d">7 ngày</button>
+              <button class="filter-pill" data-period="30d">30 ngày</button>
+              <button class="filter-pill" data-period="all">Tất cả</button>
+            </div>
+
+            <div class="kpi-grid">
+              <div class="kpi-card accent">
+                <span class="kpi-label">Tổng chi phí</span>
+                <strong class="kpi-value" id="statTotalVnd">0 ₫</strong>
+                <span class="kpi-sub" id="statTotalUsd">$0.00</span>
+              </div>
+              <div class="kpi-card saving">
+                <span class="kpi-label">Đã tiết kiệm</span>
+                <strong class="kpi-value" id="statSavedTokens">0 tok</strong>
+                <span class="kpi-sub" id="statSavedVnd">~0 ₫</span>
+              </div>
+              <div class="kpi-card">
+                <span class="kpi-label">Tổng token</span>
+                <strong class="kpi-value" id="statTotalTokens">0</strong>
+                <span class="kpi-sub" id="statInOutSplit">Vào 0 · Ra 0</span>
+              </div>
+              <div class="kpi-card">
+                <span class="kpi-label">Lượt gọi</span>
+                <strong class="kpi-value" id="statTotalRequests">0</strong>
+                <span class="kpi-sub" id="statCachedRatio">Cache: 0%</span>
+              </div>
+            </div>
+
+            <div class="setting-card">
+              <div class="card-section-title">Phân bổ token</div>
+              <div class="stacked-bar" id="tokenBreakdownBar"></div>
+              <div class="legend-grid" id="tokenBreakdownLegend"></div>
+            </div>
+
+            <div class="nav-group-label">Xem chi tiết</div>
+            <div class="nav-group">
+              <button class="nav-row" data-push="hub-stats-daily">
+                <span class="nav-row-body"><strong>Biểu đồ 7 ngày gần nhất</strong></span>
+                <span class="nav-chevron">›</span>
+              </button>
+              <button class="nav-row" data-push="hub-stats-models">
+                <span class="nav-row-body"><strong>Chi phí theo từng model</strong></span>
+                <span class="nav-chevron">›</span>
+              </button>
+              <button class="nav-row" data-push="hub-stats-logs">
+                <span class="nav-row-body"><strong>Nhật ký gọi API</strong></span>
+                <span class="nav-chevron">›</span>
+              </button>
+            </div>
+            <div class="muted-desc" id="statsExchangeRateLabel" style="text-align:center;margin-top:8px;">Tỉ giá: 1 USD = 25.500 ₫</div>
+          </div>
+        </div>
+
+        <!-- LEVEL 3: STATS DAILY -->
+        <div class="stack-view" data-view="hub-stats-daily" data-title="Biểu đồ 7 ngày">
+          <div class="stack-scroll">
+            <div class="setting-card">
+              <div class="card-section-title">Lượng token theo ngày</div>
+              <div class="bar-chart-wrap" id="dailyBarChart"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- LEVEL 3: STATS BY MODEL -->
+        <div class="stack-view" data-view="hub-stats-models" data-title="Theo từng model">
+          <div class="stack-scroll">
+            <div class="setting-card">
+              <div id="modelStatsList" class="model-stats-list"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- LEVEL 3: STATS LOGS -->
+        <div class="stack-view" data-view="hub-stats-logs" data-title="Nhật ký gọi API">
+          <div class="stack-scroll">
+            <div class="summary-btn-row" style="margin-top:0;margin-bottom:12px;">
+              <button class="secondary-pill-btn" id="exportStatsBtn">Xuất CSV</button>
+              <button class="chip-action-btn danger" id="resetStatsBtn">Xóa thống kê</button>
+            </div>
+            <div id="recentLogsList" class="logs-list"></div>
+          </div>
+        </div>
+
+        <!-- LEVEL 2: APPEARANCE -->
+        <div class="stack-view" data-view="hub-appearance" data-title="Giao diện">
+          <div class="stack-scroll">
+            <div class="setting-card">
+              <div class="form-field">
+                <label>Chế độ màu</label>
+                <div class="segmented-control" id="themeSegmented">
+                  <button data-theme-opt="auto" class="active">Tự động</button>
+                  <button data-theme-opt="light">Sáng</button>
+                  <button data-theme-opt="dark">Tối</button>
+                </div>
+              </div>
+              <div class="form-field" style="margin-top:14px;">
+                <label>Màu nhấn</label>
+                <div class="accent-swatches" id="accentSwatches">
+                  <button class="swatch active" data-accent-opt="teal" style="--sw:#0ea5a0" aria-label="Xanh ngọc"></button>
+                  <button class="swatch" data-accent-opt="blue" style="--sw:#2563eb" aria-label="Xanh dương"></button>
+                  <button class="swatch" data-accent-opt="purple" style="--sw:#7c3aed" aria-label="Tím"></button>
+                  <button class="swatch" data-accent-opt="orange" style="--sw:#ea580c" aria-label="Cam"></button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- LEVEL 2: ADVANCED & DATA -->
+        <div class="stack-view" data-view="hub-advanced" data-title="Tham số & dữ liệu">
+          <div class="stack-scroll">
+            <div class="setting-card">
+              <div class="toggle-row">
+                <div>
+                  <strong>Phát trực tiếp (Streaming)</strong>
+                  <p>Hiện chữ dần ngay khi AI đang viết.</p>
+                </div>
+                <label class="ios-switch">
+                  <input type="checkbox" id="streamingToggle" checked />
+                  <span class="slider"></span>
+                </label>
+              </div>
+              <hr class="row-divider" />
+              <div class="toggle-row">
+                <div>
+                  <strong>Gợi ý trò chuyện tiếp theo</strong>
+                  <p>Hiện nút bấm nhanh (Mở rộng, Ví dụ, Tóm tắt...) không tốn token phụ.</p>
+                </div>
+                <label class="ios-switch">
+                  <input type="checkbox" id="followUpsToggle" checked />
+                  <span class="slider"></span>
+                </label>
+              </div>
+              <hr class="row-divider" />
+              <div class="toggle-row">
+                <div>
+                  <strong>Chế độ dùng thử khi chưa có Key</strong>
+                  <p>Test giao diện và thống kê không tốn API.</p>
+                </div>
+                <label class="ios-switch">
+                  <input type="checkbox" id="demoModeToggle" checked />
+                  <span class="slider"></span>
+                </label>
+              </div>
+              <div class="slider-group" style="margin-top:14px;">
+                <div class="slider-label-row">
+                  <label for="tempSlider">Độ sáng tạo (Temperature)</label>
+                  <strong id="tempValue">0.7</strong>
+                </div>
+                <input type="range" id="tempSlider" min="0" max="2" step="0.1" value="0.7" />
+              </div>
+            </div>
+
+            <div class="setting-card danger-zone">
+              <div class="card-section-title">Sao lưu & xóa dữ liệu</div>
+              <p class="muted-desc">Mọi dữ liệu chỉ nằm trên <code>localStorage</code> trình duyệt này.</p>
+              <div class="summary-btn-row">
+                <button class="secondary-pill-btn" id="exportDataBtn">Sao lưu JSON</button>
+                <button class="chip-action-btn danger" id="wipeAllDataBtn">Xóa tất cả</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================================================================== -->
+  <!-- STACK SHEET 2: MODEL PICKER (Compact List -> Detail Price Card)     -->
+  <!-- ================================================================== -->
+  <div class="sheet-overlay" id="modelSheet" role="dialog" aria-modal="true" aria-labelledby="modelNavTitle" hidden>
+    <div class="sheet-backdrop" data-close-sheet="modelSheet"></div>
+    <div class="sheet-panel sheet-tall stack-sheet">
+      <div class="sheet-handle" aria-hidden="true"></div>
+      <div class="stack-nav-bar">
+        <button class="stack-back-btn" id="modelBackBtn" aria-label="Quay lại">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>
+          <span id="modelBackLabel">Chat</span>
+        </button>
+        <div class="stack-title-wrap">
+          <h2 id="modelNavTitle">Chọn model Grok</h2>
+        </div>
+        <div class="nav-bar-spacer" aria-hidden="true"></div>
+      </div>
+
+      <div class="stack-viewport" id="modelStackViewport">
+        <!-- LEVEL 1: COMPACT MODEL LIST -->
+        <div class="stack-view active" data-view="model-root" data-title="Chọn model Grok">
+          <div class="sheet-toolbar">
+            <div class="search-row">
+              <div class="search-field" style="flex:1;">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="M21 21l-4.3-4.3"/></svg>
+                <input type="search" id="modelSearchInput" placeholder="Tìm model..." autocomplete="off" />
+              </div>
+              <button class="chip-action-btn" id="refreshModelsBtn" title="Tải từ xAI API">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg>
+                <span>Tải</span>
+              </button>
+            </div>
+            <div class="filter-pills" id="modelFilterPills">
+              <button class="filter-pill active" data-filter="all">Tất cả</button>
+              <button class="filter-pill" data-filter="cheapest">💚 Rẻ nhất</button>
+              <button class="filter-pill" data-filter="smartest">🧠 Thông minh nhất</button>
+              <button class="filter-pill" data-filter="fastest">⚡ Nhanh</button>
+              <button class="filter-pill" data-filter="context">📚 Ngữ cảnh dài</button>
+            </div>
+          </div>
+          <div class="stack-scroll" style="padding-top:10px;">
+            <p class="muted-desc" id="modelSourceSubtitle" style="margin-bottom:8px;">Nhập Grok API Key để tải danh sách model thật từ xAI</p>
+            <div id="modelListContainer" class="model-compact-list"></div>
+          </div>
+        </div>
+
+        <!-- LEVEL 2: MODEL PRICING DETAIL -->
+        <div class="stack-view" data-view="model-detail" data-title="Chi tiết model">
+          <div class="stack-scroll" id="modelDetailBody"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================================================================== -->
+  <!-- SHEET 3: TOKEN ENGINE v2 LIVE INSPECTOR                             -->
+  <!-- ================================================================== -->
+  <div class="sheet-overlay" id="inspectorSheet" role="dialog" aria-modal="true" aria-labelledby="inspectorTitle" hidden>
+    <div class="sheet-backdrop" data-close-sheet="inspectorSheet"></div>
+    <div class="sheet-panel">
+      <div class="sheet-handle" aria-hidden="true"></div>
+      <div class="stack-nav-bar">
+        <button class="stack-back-btn" data-close-sheet="inspectorSheet" aria-label="Quay lại chat">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>
+          <span>Chat</span>
+        </button>
+        <div class="stack-title-wrap">
+          <h2 id="inspectorTitle">Tối ưu Token v2</h2>
+        </div>
+        <div class="nav-bar-spacer" aria-hidden="true"></div>
+      </div>
+      <div class="sheet-body" id="inspectorBody"></div>
+    </div>
+  </div>
+
+  <div class="toast-container" id="toastContainer" aria-live="polite"></div>
+
+  <!-- Ordered module loader synced to window.APP_VERSION from version.js -->
+  <script>
+    (function () {
+      var v = encodeURIComponent(window.APP_VERSION || "1.0.0");
+      var scripts = [
+        "src/core/storage.js",
+        "src/core/markdown.js",
+        "src/core/ui.js",
+        "src/services/models.js",
+        "src/services/tokens.js",
+        "src/services/api.js",
+        "src/services/followups.js",
+        "src/features/chat.js",
+        "src/features/models-view.js",
+        "src/features/hub-view.js",
+        "src/features/stats-view.js",
+        "src/main.js",
+      ];
+      scripts.forEach(function (src) {
+        var el = document.createElement("script");
+        el.src = src + "?v=" + v;
+        el.async = false;
+        document.body.appendChild(el);
+      });
+    })();
+  </script>
+</body>
+</html>

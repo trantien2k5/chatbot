@@ -1,0 +1,17 @@
+# OS & Editor
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/
+.idea/
+*.swp
+*.log
+
+# Local secrets & exported backups
+.env
+.env.*
+grokchat-backup-*.json
+grok-thong-ke-*.csv
+
+# Misc
+node_modules/
