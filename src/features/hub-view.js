@@ -73,7 +73,12 @@ window.HubView = (function () {
     $("subProfileSummary").textContent = `${profile.name?.trim() || "Chưa đặt tên"} · ${profile.tone || "thân thiện"}`;
     $("subFactsSummary").textContent = `${facts.length} ghi nhớ · trần ${settings.memoryTokenBudget || 90} tok`;
     $("memoryCountBadge").textContent = facts.length;
-    const compact = Tokens.compileCompactSystemPrompt(profile, settings.targetWords, ctx.state.styleRules);
+    const compact = Tokens.compileCompactSystemPrompt(
+      profile,
+      settings.targetWords,
+      ctx.state.styleRules,
+      settings.showFollowUps !== false
+    );
     $("subPromptSummary").textContent = `~${Tokens.estimateTokens(compact)} tok cố định`;
 
     const verEl = $("appVersionBadge");
@@ -137,7 +142,12 @@ window.HubView = (function () {
 
   function updatePromptPreview(ctx) {
     const { profile, settings, styleRules } = ctx.state;
-    const compact = Tokens.compileCompactSystemPrompt(profile, settings.targetWords, styleRules);
+    const compact = Tokens.compileCompactSystemPrompt(
+      profile,
+      settings.targetWords,
+      styleRules,
+      settings.showFollowUps !== false
+    );
     const compactTok = Tokens.estimateTokens(compact);
     const naiveTok = Tokens.estimateNaiveProfileTokens(profile);
     const diff = Math.max(0, naiveTok - compactTok);

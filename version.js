@@ -6,6 +6,6 @@
    - Tự hiển thị phiên bản ở màn hình Trung tâm
    ========================================================================== */
 (function (root) {
-  root.APP_VERSION = "2.3.0";
+  root.APP_VERSION = "2.4.0";
   root.APP_NAME = "Grok Chat";
 })(typeof self !== "undefined" ? self : window);

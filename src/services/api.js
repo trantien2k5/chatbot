@@ -177,20 +177,18 @@ window.GrokAPI = (function () {
 
     let reply = "";
     if (/tiết kiệm token/i.test(userQ)) {
-      reply = `Chào ${nameGreeting}**TokenEngine v2** đang bảo vệ ví bạn bằng 4 lớp:\n\n1. **Nén bất đối xứng:** Giữ ý hỏi của bạn, thu gọn câu trả lời dài của AI cũ.\n2. **Block Cache:** Giữ cố định prefix theo đợt để ăn giá **cached input**.\n3. **RAG cục bộ (0 ₫):** Chỉ bốc lại 1–2 lượt cũ khớp từ khóa.\n4. **Phát hiện đổi chủ đề:** Tự tách ngữ cảnh cũ khi bạn hỏi sang việc mới.\n\nBấm vào dòng \`⚡ ~tok\` trên ô nhập để xem chi tiết từng lớp!`;
+      reply = `Chào ${nameGreeting}**TokenEngine v2** đang tối ưu bằng 4 lớp:\n\n1. **Nén bất đối xứng:** Giữ ý hỏi của bạn, thu gọn câu trả lời dài của AI cũ.\n2. **Block Cache:** Giữ cố định prefix theo đợt để ăn giá **cached input**.\n3. **RAG cục bộ (0 ₫):** Chỉ bốc lại 1–2 lượt cũ khớp từ khóa.\n4. **Phát hiện đổi chủ đề:** Tự tách ngữ cảnh cũ khi bạn hỏi sang việc mới.\n\n<<GOI_Y: Cách chỉnh Block Cache | Xem ví dụ nén bất đối xứng | Khi nào nên mở chat mới?>>`;
     } else if (/so sánh.*model|rẻ.*mắc/i.test(userQ)) {
-      reply = `Khi bạn nhập **Grok API Key**, app sẽ tải đúng các model thật trên tài khoản xAI và tự phân nhóm:\n\n| Nhóm giá | Ý nghĩa | Phù hợp |\n| :--- | :--- | :--- |\n| 💚 **Siêu rẻ** | Chi phí thấp nhất | Chat hằng ngày, dịch nhanh |\n| 💛 **Vừa** | Cân bằng giá & chất lượng | Tài liệu & chat dài |\n| 🟠 **Cao cấp / Rất mắc** | Mạnh nhất, đắt hơn | Phân tích sâu, bài khó |\n\nMở **Trung tâm → Kết nối Grok API** để tải danh sách model thật!`;
+      reply = `Khi nhập **Grok API Key**, app sẽ tải đúng model thật trên tài khoản xAI và tự xếp hạng:\n\n| Nhóm giá | Ý nghĩa | Phù hợp |\n| :--- | :--- | :--- |\n| 💚 **Rẻ nhất** | Chi phí thấp nhất | Chat hằng ngày, dịch nhanh |\n| 🔴 **Mắc nhất** | Mạnh nhất, giá cao hơn | Phân tích sâu, bài khó |\n\n<<GOI_Y: Nên chọn Non-Reasoning khi nào? | Multi-Agent có tốn token hơn? | Cách xem giá theo VNĐ>>`;
     } else {
+      const topicWords = Tokens.tokenizeKeywords(userQ).slice(0, 2).join(" ");
       reply =
         `Chào ${nameGreeting}đang ở **chế độ dùng thử** (**${model.name}**).\n\n` +
         `Tôi đã nhận: *"${userQ.slice(0, 110)}${userQ.length > 110 ? "..." : ""}"*\n\n` +
         (m2.topicShifted ? `🟡 **Đã phát hiện chủ đề mới** → tự bỏ qua ngữ cảnh cũ!\n` : "") +
         (m2.ragHits.length ? `🔎 **RAG cục bộ** đã bốc lại ${m2.ragHits.length} ý cũ liên quan.\n` : "") +
-        `⚡ Gửi đi **~${payload.breakdown.smartTotalTokens} tok**` +
-        (payload.breakdown.savedTokens > 0
-          ? ` (**tiết kiệm ${payload.breakdown.savedTokens} tok · ${payload.breakdown.savedPercent}%**).`
-          : ".") +
-        `\n\nMở **Trung tâm → Kết nối Grok API** để nhập key thật!`;
+        `Mở **Trung tâm → Kết nối Grok API** để nhập key thật!\n\n` +
+        `<<GOI_Y: Đào sâu về ${topicWords || "chủ đề này"} | Đổi sang góc nhìn khác | Hướng dẫn từng bước cụ thể>>`;
     }
 
     const chunks = reply.split(/(\s+)/);

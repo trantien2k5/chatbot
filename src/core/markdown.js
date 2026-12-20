@@ -28,6 +28,10 @@ window.SimpleMarkdown = (function () {
     return s;
   }
 
+  function isHrLine(line) {
+    return /^\s*(?:---+|\*\*\*+|___+)\s*$/.test(line);
+  }
+
   function isTableStart(lines, idx) {
     return (
       idx + 1 < lines.length &&
@@ -64,10 +68,17 @@ window.SimpleMarkdown = (function () {
         continue;
       }
 
-      // Headings
-      const h = line.match(/^(#{1,3})\s+(.*)$/);
+      // Horizontal rule (---, ***, ___)
+      if (isHrLine(line)) {
+        out.push(`<hr class="md-hr">`);
+        i++;
+        continue;
+      }
+
+      // Headings (h1..h6)
+      const h = line.match(/^(#{1,6})\s+(.*)$/);
       if (h) {
-        const level = h[1].length;
+        const level = Math.min(4, h[1].length);
         out.push(`<h${level}>${renderInline(h[2])}</h${level}>`);
         i++;
         continue;
@@ -142,7 +153,8 @@ window.SimpleMarkdown = (function () {
         i < lines.length &&
         lines[i].trim() !== "" &&
         !lines[i].startsWith("```") &&
-        !/^(#{1,3})\s+/.test(lines[i]) &&
+        !isHrLine(lines[i]) &&
+        !/^(#{1,6})\s+/.test(lines[i]) &&
         !lines[i].startsWith(">") &&
         !/^\s*[-*•]\s+/.test(lines[i]) &&
         !/^\s*\d+\.\s+/.test(lines[i]) &&

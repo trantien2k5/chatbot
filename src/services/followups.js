@@ -1,63 +1,53 @@
 /* ==========================================================================
-   src/services/followups.js — Zero-token smart Vietnamese follow-up chips
+   src/services/followups.js — Dynamic AI-generated follow-up suggestion parser
+   Zero hardcoded generic chips: AI emits <<GOI_Y: a | b | c>> in the same turn
+   (0 extra API calls!), stripped cleanly from visible chat text even mid-stream.
    ========================================================================== */
 window.FollowUps = (function () {
-  function generate(assistantMsg, prevUserMsg) {
-    const text = String(assistantMsg?.content || "");
-    const userText = String(prevUserMsg?.content || "");
-    if (!text) return [];
+  // Parse & strip <<GOI_Y: ... | ... | ...>> and accidental trailing self-word-count like "(498 từ)"
+  function extract(rawText, streaming = false) {
+    let text = String(rawText || "");
+    let suggestions = [];
 
-    if (text.includes("```")) {
-      return [
-        { icon: "🔍", label: "Giải thích dễ hiểu", prompt: "Giải thích ngắn gọn đoạn code trên hoạt động thế nào." },
-        { icon: "⚡", label: "Tối ưu gọn hơn", prompt: "Tối ưu đoạn code trên ngắn gọn và sạch hơn." },
-        { icon: "🛡️", label: "Bắt lỗi biên", prompt: "Đoạn code trên có thể gặp lỗi nào và cách phòng tránh?" },
-        { icon: "➕", label: "Mở rộng chi tiết", prompt: "Mở rộng thêm tính năng hữu ích cho đoạn code trên." },
-      ];
+    // Match full tag (tolerant of minor spacing or casing)
+    const fullTagRe = /<<\s*GOI[_ ]?Y\s*:([\s\S]*?)>>/gi;
+    let m;
+    while ((m = fullTagRe.exec(text)) !== null) {
+      const items = m[1]
+        .split(/[|\n;]+/)
+        .map((s) => s.replace(/^[-*•\d.)\s"]+/, "").replace(/["\s]+$/, "").trim())
+        .filter((s) => s.length >= 3 && s.length <= 68);
+      if (items.length) suggestions = items.slice(0, 3);
+    }
+    text = text.replace(fullTagRe, "");
+
+    // During streaming, hide any partial opening tag at the end so raw syntax never flickers
+    if (streaming) {
+      text = text.replace(/<<(?:G(?:O(?:I(?:[_ ]?(?:Y(?:\s*:[\s\S]*)?)?)?)?)?)?$/i, "");
+    } else {
+      // Remove accidental unclosed tag if model truncated right inside it
+      text = text.replace(/<<\s*GOI[_ ]?Y[\s\S]*$/i, "");
     }
 
-    if (/\|.*\|/.test(text) && /so sánh|khác|chọn|vs/i.test(text + " " + userText)) {
-      return [
-        { icon: "🎯", label: "Nên chọn cái nào?", prompt: "Tóm lại với nhu cầu phổ thông thì nên chọn phương án nào? Nêu ngắn gọn lý do." },
-        { icon: "⚖️", label: "Ưu / nhược điểm", prompt: "Phân tích chi tiết hơn ưu và nhược điểm của từng phương án ở trên." },
-        { icon: "⚡", label: "Tóm tắt 3 ý", prompt: "Tóm tắt lại thành 3 ý chính dễ nhớ nhất." },
-      ];
-    }
+    // Remove hallucinated trailing self-word-count lines e.g. "\n(498 từ)" or "\n**[Khoảng 500 từ]**"
+    text = text.replace(/\n+\s*\*{0,2}[\[(]?\s*(?:khoảng|tổng|độ dài)?\s*~?\d{2,4}\s*từ\s*[\])]?\*{0,2}\s*$/i, "");
 
-    if (/email|tin nhắn|thư|xin nghỉ|viết giúp|soạn/i.test(userText)) {
-      return [
-        { icon: "✂️", label: "Ngắn gọn hơn", prompt: "Viết lại ngắn gọn hơn khoảng một nửa nhưng vẫn giữ ý chính." },
-        { icon: "👔", label: "Trang trọng hơn", prompt: "Viết lại giọng văn chuyên nghiệp và trang trọng hơn." },
-        { icon: "😊", label: "Thân thiện hơn", prompt: "Viết lại giọng văn tự nhiên, gần gũi hơn." },
-      ];
-    }
-
-    if (/^\s*\d+\./m.test(text) || /^\s*[-*•]\s+/m.test(text)) {
-      return [
-        { icon: "➡️", label: "Viết tiếp", prompt: "Viết tiếp mạch nội dung từ điểm dừng trên, không lặp lại ý đã viết." },
-        { icon: "📖", label: "Mở rộng chi tiết", prompt: "Mở rộng chi tiết hơn các ý ở trên." },
-        { icon: "💡", label: "Ví dụ thực tế", prompt: "Cho ví dụ thực tế cụ thể dễ hình dung." },
-        { icon: "⚡", label: "Tóm tắt gọn", prompt: "Tóm tắt lại ngắn gọn ý chính." },
-      ];
-    }
-
-    // Narrative / long prose reply (also handles truncated endings cleanly!)
-    const seemsCutOff = text.length > 120 && !/[.!?…"”'\)]$/.test(text.trim());
-    if (seemsCutOff) {
-      return [
-        { icon: "➡️", label: "Viết tiếp đoạn dở", prompt: "Tiếp tục viết trọn câu và phát triển tiếp từ đúng chỗ bị ngắt ở trên, không lặp lại." },
-        { icon: "📖", label: "Mở rộng chi tiết", prompt: "Mở rộng chi tiết hơn đoạn trên, không lặp lại từ ngữ đã dùng." },
-        { icon: "⚡", label: "Tóm tắt gọn", prompt: "Tóm tắt ngắn gọn ý chính." },
-      ];
-    }
-
-    return [
-      { icon: "➡️", label: "Viết tiếp", prompt: "Viết tiếp tự nhiên từ điểm dừng trên, không lặp lại ý cũ." },
-      { icon: "📖", label: "Chi tiết hơn", prompt: "Mở rộng chi tiết hơn phần trên, tránh lặp ý." },
-      { icon: "💡", label: "Cho ví dụ", prompt: "Cho ví dụ thực tế ngắn gọn dễ hiểu." },
-      { icon: "⚡", label: "Tóm tắt ngắn", prompt: "Tóm tắt ngắn gọn lại ý chính." },
-    ];
+    return {
+      cleanText: text.trimEnd(),
+      suggestions,
+    };
   }
 
-  return { generate };
+  // Only used when rendering stored messages (uses real AI-extracted suggestions array; NO fixed generic fallback)
+  function getForMessage(assistantMsg) {
+    if (Array.isArray(assistantMsg?.suggestions) && assistantMsg.suggestions.length > 0) {
+      return assistantMsg.suggestions.slice(0, 3).map((label) => ({
+        label,
+        prompt: label,
+      }));
+    }
+    return [];
+  }
+
+  return { extract, getForMessage };
 })();

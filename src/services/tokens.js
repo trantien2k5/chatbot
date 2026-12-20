@@ -87,27 +87,44 @@ window.TokenEngine = (function () {
     return Math.min(4096, Math.ceil(w * 2.1) + 70);
   }
 
-  // Ultra-compact system prompt compiler with exact word target, style checklist & anti-repetition rules
-  function compileCompactSystemPrompt(profile, targetWords, styleRules) {
+  const LEGACY_CONFLICTING_EXTRA = "Trả lời tiếng Việt tự nhiên, súc tích, không mở bài dài dòng.";
+
+  // Ultra-compact, contradiction-free system prompt compiler
+  function compileCompactSystemPrompt(profile, targetWords, styleRules, includeSuggestions = true) {
     const parts = [];
+    const w = Math.max(100, Math.min(2000, Number(targetWords || 500)));
+
     if (profile.name?.trim()) parts.push(`Người dùng: ${profile.name.trim()}.`);
     if (profile.role?.trim()) parts.push(`Lĩnh vực: ${profile.role.trim()}.`);
     if (profile.level?.trim()) parts.push(`Trình độ: ${profile.level.trim()}.`);
     if (profile.tone?.trim()) parts.push(`Giọng: ${profile.tone.trim()}.`);
     if (profile.styleNote?.trim()) parts.push(`Văn phong: ${profile.styleNote.trim()}`);
-    if (profile.extra?.trim()) parts.push(profile.extra.trim());
 
     const activeRules = Array.isArray(styleRules)
       ? styleRules.filter((r) => r && r.enabled && r.text && r.text.trim()).map((r) => r.text.trim())
       : [];
+
+    // Avoid sending the old default "súc tích" extra when it conflicts with longer word targets or detailed style rules
+    const rawExtra = (profile.extra || "").trim();
+    const conflictsWithLength = rawExtra === LEGACY_CONFLICTING_EXTRA && (w >= 450 || activeRules.length > 0);
+    if (rawExtra && !conflictsWithLength) {
+      parts.push(rawExtra);
+    }
+
     if (activeRules.length > 0) {
       parts.push(`Bắt buộc có: ${activeRules.join("; ")}.`);
     }
 
-    const w = Math.max(100, Math.min(2000, Number(targetWords || 500)));
     parts.push(
-      `Viết đúng khoảng ${w} từ (dao động ±10%), kết thúc trọn câu. Không lặp lại ý, câu từ hoặc mở/kết bài đã nói ở lượt trước.`
+      `Viết tiếng Việt khoảng ${w} từ, trọn câu, không lặp lại ý/từ đã nói, không tự ghi chú số từ (như "(500 từ)").`
     );
+
+    if (includeSuggestions) {
+      parts.push(
+        `Cuối bài thêm đúng 1 dòng: <<GOI_Y: gợi ý 1 | gợi ý 2 | gợi ý 3>> (3 hướng tiếp theo cụ thể bám sát nội dung vừa viết, mỗi gợi ý 3–7 từ).`
+      );
+    }
+
     return parts.join(" ").trim();
   }
 
@@ -432,9 +449,13 @@ window.TokenEngine = (function () {
     const blockSize = Math.max(2, Number(settings.blockCacheSize || 6));
 
     // Static core system prompt (placed FIRST for xAI automatic prompt caching!)
+    const includeSuggestions = settings.showFollowUps !== false;
     const staticSystem = personalizationOn
-      ? compileCompactSystemPrompt(profile, settings.targetWords, styleRules)
-      : `Trả lời tiếng Việt khoảng ${Math.max(100, Number(settings.targetWords || 500))} từ, trọn câu, không lặp ý.`;
+      ? compileCompactSystemPrompt(profile, settings.targetWords, styleRules, includeSuggestions)
+      : `Viết tiếng Việt khoảng ${Math.max(100, Number(settings.targetWords || 500))} từ, trọn câu, không lặp ý, không tự ghi số từ.` +
+        (includeSuggestions
+          ? ` Cuối bài thêm đúng 1 dòng: <<GOI_Y: gợi ý 1 | gợi ý 2 | gợi ý 3>> (3 hướng tiếp theo cụ thể 3–7 từ bám sát nội dung vừa viết).`
+          : "");
 
     // 1. Scored Smart Memory matching with token budget
     const memMatch = personalizationOn

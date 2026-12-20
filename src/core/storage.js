@@ -43,9 +43,9 @@ window.AppStorage = (function () {
     name: "",
     role: "",
     level: "",
-    tone: "thân thiện, rõ ràng",
+    tone: "",
     styleNote: "",
-    extra: "Trả lời tiếng Việt tự nhiên, súc tích, không mở bài dài dòng.",
+    extra: "",
   };
 
   const DEFAULT_STYLE_RULES = [

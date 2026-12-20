@@ -107,14 +107,15 @@ window.ChatFeature = (function () {
 
     const rate = ctx.state.settings.exchangeRate;
     const metaParts = [];
-    if (m.demo) metaParts.push(`<span class="meta-pill demo">Thử</span>`);
-    if (!m.error && m.content) {
-      const wc = Tokens.countWords(m.content);
+    if (m.demo) metaParts.push(`<span class="meta-demo">Thử</span>`);
+    const displayContent = m.streaming ? FollowUps.extract(m.content, true).cleanText : m.content;
+    if (!m.error && displayContent) {
+      const wc = Tokens.countWords(displayContent);
       if (wc > 0) metaParts.push(`<span>${wc.toLocaleString("vi-VN")} từ</span>`);
     }
     if (m.usage) {
       if (m.costUsd > 0) metaParts.push(`<span>${Models.formatVnd(m.costUsd, rate)}</span>`);
-      if (m.savedTokens > 0) metaParts.push(`<span class="meta-pill saved">-${m.savedTokens} tok</span>`);
+      if (m.savedTokens > 0) metaParts.push(`<span class="meta-saved">-${m.savedTokens} tok</span>`);
     }
 
     const reasoningHtml = m.reasoning
@@ -123,9 +124,9 @@ window.ChatFeature = (function () {
 
     const bodyHtml = m.error
       ? `<div class="msg-error">${MD.escapeHtml(m.content)}</div>`
-      : m.streaming && !m.content
+      : m.streaming && !displayContent
       ? `<div class="typing-dots"><span></span><span></span><span></span></div>`
-      : `${reasoningHtml}${MD.render(m.content)}`;
+      : `${reasoningHtml}${MD.render(displayContent)}`;
 
     const actionsHtml = !m.streaming
       ? `<div class="msg-actions">
@@ -135,19 +136,22 @@ window.ChatFeature = (function () {
         </div>`
       : "";
 
-    const followUpsHtml =
+    const dynamicChips =
       isLast && !m.streaming && !m.error && ctx.state.settings.showFollowUps !== false
-        ? `<div class="followup-row" aria-label="Gợi ý trò chuyện tiếp theo">
-            ${FollowUps.generate(m, prevMsg)
-              .map(
-                (chip) =>
-                  `<button type="button" class="followup-chip" data-followup-prompt="${MD.escapeHtml(
-                    chip.prompt
-                  )}">${chip.icon} <span>${MD.escapeHtml(chip.label)}</span></button>`
-              )
-              .join("")}
-          </div>`
-        : "";
+        ? FollowUps.getForMessage(m)
+        : [];
+    const followUpsHtml = dynamicChips.length
+      ? `<div class="followup-row" aria-label="Gợi ý theo nội dung vừa viết">
+          ${dynamicChips
+            .map(
+              (chip) =>
+                `<button type="button" class="followup-chip" data-followup-prompt="${MD.escapeHtml(
+                  chip.prompt
+                )}">${MD.escapeHtml(chip.label)}</button>`
+            )
+            .join("")}
+        </div>`
+      : "";
 
     return `<div class="msg-row assistant" data-msg-idx="${idx}">
       <div class="assistant-wrap">
@@ -410,11 +414,12 @@ window.ChatFeature = (function () {
       const row = $("messagesList").querySelector(`[data-msg-idx="${msgIdx}"]`);
       const body = row?.querySelector(".assistant-body");
       if (!body) return;
+      const visibleText = FollowUps.extract(assistantMsg.content, true).cleanText;
       const rHtml = assistantMsg.reasoning
         ? `<details class="reasoning-box"><summary>Quá trình suy luận</summary><div style="margin-top:6px;">${MD.render(assistantMsg.reasoning)}</div></details>`
         : "";
-      body.innerHTML = assistantMsg.content
-        ? `${rHtml}${MD.render(assistantMsg.content)}`
+      body.innerHTML = visibleText
+        ? `${rHtml}${MD.render(visibleText)}`
         : `<div class="typing-dots"><span></span><span></span><span></span></div>`;
       scrollToBottom(false);
     };
@@ -442,6 +447,11 @@ window.ChatFeature = (function () {
             onTick,
             signal: abortController.signal,
           });
+
+      // Extract dynamic AI-generated suggestions & strip internal tags / hallucinated "(498 từ)"
+      const parsedReply = FollowUps.extract(assistantMsg.content, false);
+      assistantMsg.content = parsedReply.cleanText;
+      assistantMsg.suggestions = parsedReply.suggestions;
 
       const promptTokens = apiUsage?.prompt_tokens ?? payload.breakdown.smartTotalTokens;
       const outputTokens = apiUsage?.completion_tokens ?? Tokens.estimateTokens(assistantMsg.content);
